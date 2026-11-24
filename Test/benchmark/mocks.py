@@ -1,7 +1,7 @@
 """Población de la BD con usuarios MOCK para el benchmark ISO/IEC 25000.
 
 - 23 usuarios simulados repartidos en los 4 roles del sistema.
-- Contraseña compartida: 'CLAVE_REDACTADA_PURGA' (mismo hash bcrypt que seed_usuarios.sql).
+- Contraseña compartida SOLO para los mocks: 'CLAVE_REDACTADA_PURGA' (independiente del seed real).
 - Idempotente: ON CONFLICT (email) DO NOTHING + UPDATE de estado/rol.
 - Desbloqueo de cuentas y reset de contadores entre ejecuciones del benchmark.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Hash bcrypt de 'CLAVE_REDACTADA_PURGA' (idéntico al de database/seed_usuarios.sql)
+# Hash bcrypt de 'CLAVE_REDACTADA_PURGA' para los usuarios mock del benchmark
 BCRYPT_PASSWORD123 = "HASH_BCRYPT_REDACTADO"
 
 PASSWORD = "CLAVE_REDACTADA_PURGA"
