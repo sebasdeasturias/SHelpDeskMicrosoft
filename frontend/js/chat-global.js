@@ -77,6 +77,7 @@
         } catch (e) { console.error('chat-global: no pude cargar /auth/me', e); }
 
         initTabs();
+        initEstadoChat();
         initBindings();
         initFabBadge();
         initPrivado();
@@ -87,6 +88,26 @@
     // ------------------------------------------------------------
     // TABS (Chat IA ↔ Chat Global ↔ Privado)
     // ------------------------------------------------------------
+    // Paneles que controla cada pestaña del chat (aria-controls).
+    const PANELES_TAB = {
+        ia: ['chatMessages'],
+        global: ['chatGlobalMessages'],
+        privado: ['chatPrivadoLista', 'chatPrivadoConv']
+    };
+
+    // El panel se abre y cierra con la clase .open desde varios scripts;
+    // aquí solo se refleja ese estado en el botón que lo controla.
+    function initEstadoChat() {
+        const fab = $('chatFab');
+        const panel = $('chatPanel');
+        if (!fab || !panel) return;
+        const sincronizar = () => {
+            fab.setAttribute('aria-expanded', panel.classList.contains('open') ? 'true' : 'false');
+        };
+        sincronizar();
+        new MutationObserver(sincronizar).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    }
+
     function initTabs() {
         const tabs = document.querySelectorAll('.chat-tab');
         if (!tabs.length || soloGlobal()) {
@@ -96,8 +117,35 @@
             setTab('global');
             return;
         }
-        tabs.forEach(btn => {
-            btn.addEventListener('click', () => setTab(btn.dataset.chatTab));
+        tabs.forEach((btn, i) => {
+            const nombre = btn.dataset.chatTab;
+            btn.id = 'chatTab-' + nombre;
+
+            // Cada panel se anuncia como tabpanel de su pestaña.
+            (PANELES_TAB[nombre] || []).forEach(id => {
+                const panel = $(id);
+                if (!panel) return;
+                panel.setAttribute('role', 'tabpanel');
+                panel.setAttribute('aria-labelledby', btn.id);
+                panel.setAttribute('tabindex', '0');
+            });
+            if (PANELES_TAB[nombre]) btn.setAttribute('aria-controls', PANELES_TAB[nombre].join(' '));
+
+            btn.addEventListener('click', () => setTab(nombre));
+
+            // Navegación entre pestañas con el teclado (patrón tablist).
+            btn.addEventListener('keydown', (e) => {
+                const lista = Array.from(tabs);
+                let destino = null;
+                if (e.key === 'ArrowRight') destino = lista[(i + 1) % lista.length];
+                else if (e.key === 'ArrowLeft') destino = lista[(i - 1 + lista.length) % lista.length];
+                else if (e.key === 'Home') destino = lista[0];
+                else if (e.key === 'End') destino = lista[lista.length - 1];
+                if (!destino) return;
+                e.preventDefault();
+                destino.focus();
+                setTab(destino.dataset.chatTab);
+            });
         });
         setTab('ia'); // por defecto como hasta ahora
     }
@@ -111,8 +159,12 @@
         const attachBtn = $('attachBtn');
         const input = $('chatInput');
 
-        document.querySelectorAll('.chat-tab').forEach(b =>
-            b.classList.toggle('active', b.dataset.chatTab === tab));
+        document.querySelectorAll('.chat-tab').forEach(b => {
+            const activa = b.dataset.chatTab === tab;
+            b.classList.toggle('active', activa);
+            b.setAttribute('aria-selected', activa ? 'true' : 'false');
+            b.setAttribute('tabindex', activa ? '0' : '-1');
+        });
 
         // Se muestra con 'flex' (no con ''): la regla CSS ".chat-global-msgs
         // { display:none }" ocultaba el panel global al quitar el inline, y la

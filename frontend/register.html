@@ -6,6 +6,7 @@
     <title>Registro de Usuario - HelpDesk IT</title>
     <link rel="stylesheet" href="styles/register.css">
     <link rel="stylesheet" href="styles/badges.css">
+    <link rel="stylesheet" href="styles/accesibilidad.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/png" href="favicon.png">
 </head>
@@ -13,7 +14,7 @@
     <!-- Switch de Modo Diurno/Nocturno -->
     <div class="theme-switch-wrapper">
         <label class="theme-switch" for="checkbox">
-            <input type="checkbox" id="checkbox" />
+            <input type="checkbox" id="checkbox" aria-label="Modo nocturno" />
             <div class="slider round">
                 <i class="fas fa-sun sun-icon"></i>
                 <i class="fas fa-moon moon-icon"></i>
@@ -49,6 +50,7 @@
                 <form id="registerForm" class="register-form">
                     <!-- Nombres -->
                     <div class="input-group">
+                        <label class="sr-only" for="nombres">Nombres</label>
                         <i class="fas fa-user input-icon"></i>
                         <input 
                             type="text" 
@@ -62,6 +64,7 @@
 
                     <!-- Apellidos -->
                     <div class="input-group">
+                        <label class="sr-only" for="apellidos">Apellidos</label>
                         <i class="fas fa-user-tag input-icon"></i>
                         <input 
                             type="text" 
@@ -75,6 +78,7 @@
 
                     <!-- Correo Interno -->
                     <div class="input-group">
+                        <label class="sr-only" for="email">Correo interno</label>
                         <i class="fas fa-envelope input-icon"></i>
                         <input 
                             type="email" 
@@ -88,6 +92,7 @@
 
                     <!-- Área -->
                     <div class="input-group">
+                        <label class="sr-only" for="area">Área de la empresa</label>
                         <i class="fas fa-building input-icon"></i>
                         <select 
                             id="area" 
@@ -110,6 +115,7 @@
 
                     <!-- Contraseña -->
                     <div class="input-group">
+                        <label class="sr-only" for="password">Contraseña</label>
                         <i class="fas fa-lock input-icon"></i>
                         <input 
                             type="password" 
@@ -119,13 +125,14 @@
                             required 
                             autocomplete="new-password"
                         >
-                        <button type="button" class="show-pwd" id="togglePassword">
+                        <button type="button" class="show-pwd" id="togglePassword" aria-pressed="false" aria-label="Mostrar contraseña">
                             <i class="fas fa-eye"></i> Mostrar
                         </button>
                     </div>
 
                     <!-- Repetir Contraseña -->
                     <div class="input-group">
+                        <label class="sr-only" for="password2">Repetir contraseña</label>
                         <i class="fas fa-lock input-icon"></i>
                         <input 
                             type="password" 
@@ -135,7 +142,7 @@
                             required 
                             autocomplete="new-password"
                         >
-                        <button type="button" class="show-pwd" id="togglePassword2">
+                        <button type="button" class="show-pwd" id="togglePassword2" aria-pressed="false" aria-label="Mostrar contraseña repetida">
                             <i class="fas fa-eye"></i> Mostrar
                         </button>
                     </div>
@@ -146,17 +153,17 @@
                     </button>
 
                     <!-- Mensajes de estado (Controlados por JS) -->
-                    <div id="errorMessage" class="error-message" style="display: none;">
+                    <div id="errorMessage" class="error-message" role="alert" style="display: none;">
                         <i class="fas fa-exclamation-circle"></i>
                         <span id="errorText"></span>
                     </div>
 
-                    <div id="successMessage" class="success-message" style="display: none;">
+                    <div id="successMessage" class="success-message" role="status" style="display: none;">
                         <i class="fas fa-check-circle"></i>
                         <span id="successText"></span>
                     </div>
 
-                    <div id="loadingMessage" class="loading-message" style="display: none;">
+                    <div id="loadingMessage" class="loading-message" role="status" style="display: none;">
                         <span class="spinner-ring"></span> Registrando...
                     </div>
                 </form>

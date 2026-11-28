@@ -6,6 +6,7 @@
     <title>Administración - HelpDesk IT</title>
     <link rel="stylesheet" href="styles/dashboard-admin.css">
     <link rel="stylesheet" href="styles/popups.css">
+    <link rel="stylesheet" href="styles/accesibilidad.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/png" href="favicon.png">
 </head>
@@ -39,7 +40,7 @@
             </div>
             <div class="theme-switch-wrapper">
                 <label class="theme-switch">
-                    <input type="checkbox" id="themeCheck">
+                    <input type="checkbox" id="themeCheck" aria-label="Modo nocturno">
                     <div class="slider round">
                         <i class="fas fa-sun sun-icon"></i>
                         <i class="fas fa-moon moon-icon"></i>
@@ -402,7 +403,7 @@
     <div class="global-footer">Sistema HelpDesk V1.0 · Administración</div>
 
     <!-- Chat FAB (admin: Chat IA + Chat Global) -->
-    <button class="chat-fab" id="chatFab" aria-label="Abrir chat de soporte">
+    <button class="chat-fab" id="chatFab" aria-label="Abrir chat de soporte" aria-expanded="false" aria-controls="chatPanel">
         <span class="fab-icon">
             <i class="fas fa-robot fab-open-icon" aria-hidden="true"></i>
             <i class="fas fa-xmark fab-close-icon" aria-hidden="true"></i>
@@ -410,9 +411,9 @@
     </button>
 
     <!-- Chat Panel (flotante) -->
-    <div class="chat-panel" id="chatPanel">
+    <div class="chat-panel" id="chatPanel" aria-labelledby="chatTitulo">
         <div class="chat-header">
-            <h3><i class="fas fa-robot chat-header-icon" aria-hidden="true"></i> Chat Soporte</h3>
+            <h3 id="chatTitulo"><i class="fas fa-robot chat-header-icon" aria-hidden="true"></i> Chat Soporte</h3>
             <div style="display:flex; gap:8px; align-items:center;">
                 <button class="chat-close" id="chatClose" aria-label="Cerrar chat"><i class="fas fa-xmark" aria-hidden="true"></i></button>
             </div>
@@ -441,7 +442,7 @@
             <div class="chat-messages chat-privado-msgs" id="chatPrivadoMessages"></div>
         </div>
         <div class="chat-input-area">
-            <textarea id="chatInput" rows="1" placeholder="Escribe tu mensaje..."></textarea>
+            <textarea id="chatInput" rows="1" placeholder="Escribe tu mensaje..." aria-label="Escribir un mensaje"></textarea>
             <button class="chat-send-btn" id="chatSendBtn" aria-label="Enviar mensaje"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
         </div>
     </div>

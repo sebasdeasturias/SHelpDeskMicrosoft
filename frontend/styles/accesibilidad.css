@@ -1,0 +1,77 @@
+/* ============================================
+   ACCESIBILIDAD TRANSVERSAL
+   Utilidades compartidas por todas las páginas.
+   Se carga AL FINAL de las hojas de cada página para
+   que sus reglas ganen en el orden de la cascada.
+   ============================================ */
+
+/* Texto solo para lectores de pantalla: sigue anunciándose,
+   pero no ocupa espacio ni se pinta. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Anillo de foco. Dos tonos (día / noche) para que se distinga
+   sobre el cristal claro y sobre el fondo oscuro. */
+:root {
+    --foco-anillo: #04303f;
+    --foco-halo: rgba(255, 255, 255, 0.9);
+}
+
+body.night-mode {
+    --foco-anillo: #cfe0ff;
+    --foco-halo: rgba(0, 0, 0, 0.85);
+}
+
+/* Foco visible en todos los controles. Las hojas de los dashboards
+   ya definen anillos propios; aquí se cubren las páginas que no los
+   tenían (login, registro, recuperación y formulario de ticket). */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 3px solid var(--foco-anillo);
+    outline-offset: 2px;
+}
+
+/* Los .input-group anulan el outline en su estado base (0,1,1):
+   hace falta un selector más específico para recuperarlo. */
+.input-group input:focus-visible,
+.input-group select:focus-visible,
+.input-group textarea:focus-visible,
+.input-group .show-pwd:focus-visible {
+    outline: 3px solid var(--foco-anillo);
+    outline-offset: 2px;
+}
+
+/* Botón de mostrar/ocultar contraseña: fondo claro sobre cristal. */
+.show-pwd:focus-visible {
+    outline: 3px solid var(--foco-anillo);
+    outline-offset: 2px;
+}
+
+/* El checkbox del tema es visualmente invisible: el anillo se pinta
+   sobre el interruptor que sí se ve. */
+.theme-switch input:focus-visible + .slider {
+    outline: 3px solid var(--foco-anillo);
+    outline-offset: 3px;
+}
+
+/* El panel de chat cerrado está trasladado y transparente, pero sus
+   botones seguían siendo alcanzables con Tab. visibility:hidden lo
+   saca del orden de tabulación y del árbol de accesibilidad. */
+.chat-panel:not(.open) {
+    visibility: hidden;
+}

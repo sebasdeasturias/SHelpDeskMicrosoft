@@ -35,6 +35,7 @@ const pwdChangeBlockedText = document.getElementById('pwdChangeBlockedText');
 togglePasswordBtn.addEventListener('click', () => {
     const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
     passwordInput.setAttribute('type', type);
+    togglePasswordBtn.setAttribute('aria-pressed', type === 'text' ? 'true' : 'false');
     
     const icon = togglePasswordBtn.querySelector('i');
     icon.classList.toggle('fa-eye');
