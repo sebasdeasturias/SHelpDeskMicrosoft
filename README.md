@@ -20,6 +20,7 @@ El objetivo de diseño es claro: obtener las ventajas de un helpdesk asistido po
 - [Seguridad](#seguridad)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Documentación extendida](#documentación-extendida)
+- [Créditos y agradecimientos](#créditos-y-agradecimientos)
 - [Estado del proyecto](#estado-del-proyecto)
 
 ---
@@ -228,6 +229,14 @@ Garantías del diseño actual:
 >
 > [!TIP]
 > **Roles.** Solicitante, agente, coordinador y administrador. El cupo diario de asignación por agente y los parámetros de generación de IA son configurables.
+
+---
+
+## Créditos y agradecimientos
+
+- **Sonidos de pulsación de los botones** — agradecimiento a **[Josh W. Comeau](https://www.joshwcomeau.com/)**, autor del proyecto [button-sounds](https://github.com/joshwcomeau/button-sounds), del que proceden los tres archivos de audio del frontend (`asus-kbd-hard.mp3`, `guitar-toggle-on.mp3` y `hi75-knob.mp3`).
+  - **Licencia:** MIT — *Copyright (c) 2026-present Josh Comeau*. Los audios se reutilizan bajo los términos de esa licencia; el texto completo y el aviso de copyright están en [`frontend/assets/audio/LICENCIAS.md`](frontend/assets/audio/LICENCIAS.md).
+  - **Cómo se usa aquí:** no se instala el paquete ni se descarga nada de terceros en el navegador. El proyecto solo reutiliza los MP3 (alojados en `frontend/assets/audio/`) y los reproduce con Web Audio nativo desde `frontend/js/sonidos.js`, sin salir del mismo origen ni relajar la CSP.
 
 ---
 
