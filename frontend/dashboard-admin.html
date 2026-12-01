@@ -6,6 +6,7 @@
     <title>Administración - HelpDesk IT</title>
     <link rel="stylesheet" href="styles/dashboard-admin.css">
     <link rel="stylesheet" href="styles/popups.css">
+    <link rel="stylesheet" href="styles/accesibilidad.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/png" href="favicon.png">
 </head>
@@ -23,6 +24,7 @@
             <nav class="main-nav">
                 <button class="nav-btn active" data-page="resumen" title="Resumen general"><i class="fas fa-gauge-high"></i> <span>Resumen</span></button>
                 <button class="nav-btn" data-page="usuarios" title="Gestión de usuarios y roles"><i class="fas fa-users-gear"></i> <span>Usuarios</span></button>
+                <button class="nav-btn" data-page="solicitudes" title="Solicitudes de restablecimiento de contraseña"><i class="fas fa-key"></i> <span>Contraseñas</span></button>
                 <button class="nav-btn" data-page="bd" title="Base de datos"><i class="fas fa-database"></i> <span>BD</span></button>
                 <button class="nav-btn" data-page="respaldos" title="Respaldos"><i class="fas fa-shield-halved"></i> <span>Respaldos</span></button>
                 <button class="nav-btn" data-page="logs" title="Logs de contenedores"><i class="fas fa-terminal"></i> <span>Logs</span></button>
@@ -38,7 +40,7 @@
             </div>
             <div class="theme-switch-wrapper">
                 <label class="theme-switch">
-                    <input type="checkbox" id="themeCheck">
+                    <input type="checkbox" id="themeCheck" aria-label="Modo nocturno">
                     <div class="slider round">
                         <i class="fas fa-sun sun-icon"></i>
                         <i class="fas fa-moon moon-icon"></i>
@@ -127,6 +129,68 @@
                         <table class="glass-table">
                             <thead><tr><th>#</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Área</th><th>Estado</th><th>Admin temporal</th><th>Acciones</th></tr></thead>
                             <tbody id="usuariosBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SOLICITUDES DE RESTABLECIMIENTO DE CONTRASEÑA -->
+        <section id="page-solicitudes" class="page-content">
+            <div class="coordinator-panel-scroll">
+                <div class="panel-header-banner">
+                    <div class="header-info">
+                        <h2>Solicitudes de Restablecimiento de Contraseña</h2>
+                        <p>Valida la identidad del usuario <strong>en persona</strong> antes de restablecer. El sistema no envía contraseñas por correo ni por SMS.</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="action-header-btn" id="btnRefrescarSolicitudes"><i class="fas fa-rotate"></i> Refrescar</button>
+                    </div>
+                </div>
+
+                <div class="filter-panel-card">
+                    <div class="filter-grid">
+                        <div class="filter-group">
+                            <label for="filtroEstadoSolicitud">Estado</label>
+                            <select class="glass-select" id="filtroEstadoSolicitud">
+                                <option value="">Todas (abiertas primero)</option>
+                                <option value="pendiente">Pendiente de validar identidad</option>
+                                <option value="identidad_validada">Identidad validada</option>
+                                <option value="resuelta">Resuelta</option>
+                                <option value="rechazada">Rechazada</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="hint" style="margin-top:10px;">
+                        <i class="fas fa-circle-info"></i>
+                        Flujo obligatorio: <strong>1)</strong> el usuario registra la solicitud,
+                        <strong>2)</strong> tú validas su identidad en persona y
+                        <strong>3)</strong> solo entonces puedes asignarle una contraseña temporal.
+                    </p>
+                </div>
+
+                <div class="table-glass-container">
+                    <div class="table-header-bar">
+                        <h3><i class="fas fa-key"></i> Solicitudes registradas</h3>
+                        <span class="badge-tag" id="solicitudesCount">0</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="glass-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Usuario</th>
+                                    <th>Correo</th>
+                                    <th>Rol</th>
+                                    <th>Motivo</th>
+                                    <th>Solicitada</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="solicitudesBody">
+                                <tr><td colspan="8" style="text-align:center;padding:16px;">Cargando...</td></tr>
+                            </tbody>
                         </table>
                     </div>
                 </div>
@@ -339,7 +403,7 @@
     <div class="global-footer">Sistema HelpDesk V1.0 · Administración</div>
 
     <!-- Chat FAB (admin: Chat IA + Chat Global) -->
-    <button class="chat-fab" id="chatFab" aria-label="Abrir chat de soporte">
+    <button class="chat-fab" id="chatFab" aria-label="Abrir chat de soporte" aria-expanded="false" aria-controls="chatPanel">
         <span class="fab-icon">
             <i class="fas fa-robot fab-open-icon" aria-hidden="true"></i>
             <i class="fas fa-xmark fab-close-icon" aria-hidden="true"></i>
@@ -347,9 +411,9 @@
     </button>
 
     <!-- Chat Panel (flotante) -->
-    <div class="chat-panel" id="chatPanel">
+    <div class="chat-panel" id="chatPanel" aria-labelledby="chatTitulo">
         <div class="chat-header">
-            <h3><i class="fas fa-robot chat-header-icon" aria-hidden="true"></i> Chat Soporte</h3>
+            <h3 id="chatTitulo"><i class="fas fa-robot chat-header-icon" aria-hidden="true"></i> Chat Soporte</h3>
             <div style="display:flex; gap:8px; align-items:center;">
                 <button class="chat-close" id="chatClose" aria-label="Cerrar chat"><i class="fas fa-xmark" aria-hidden="true"></i></button>
             </div>
@@ -378,7 +442,7 @@
             <div class="chat-messages chat-privado-msgs" id="chatPrivadoMessages"></div>
         </div>
         <div class="chat-input-area">
-            <textarea id="chatInput" rows="1" placeholder="Escribe tu mensaje..."></textarea>
+            <textarea id="chatInput" rows="1" placeholder="Escribe tu mensaje..." aria-label="Escribir un mensaje"></textarea>
             <button class="chat-send-btn" id="chatSendBtn" aria-label="Enviar mensaje"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
         </div>
     </div>
@@ -388,6 +452,7 @@
     <script src="js/dashboard-admin.js"></script>
     <script src="js/chat-global.js"></script>
     <script src="js/theme-toggle.js"></script>
+    <script src="js/sonidos.js" defer></script>
 </body>
 </html>
 

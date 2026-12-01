@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="styles/formulario-ticket.css">
     <link rel="stylesheet" href="styles/badges.css">
     <link rel="stylesheet" href="styles/popups.css">
+    <link rel="stylesheet" href="styles/accesibilidad.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/png" href="favicon.png">
 </head>
@@ -14,7 +15,7 @@
     <!-- Switch de Modo Diurno/Nocturno -->
     <div class="theme-switch-wrapper">
         <label class="theme-switch" for="checkbox">
-            <input type="checkbox" id="checkbox" />
+            <input type="checkbox" id="checkbox" aria-label="Modo nocturno" />
             <div class="slider round">
                 <i class="fas fa-sun sun-icon"></i>
                 <i class="fas fa-moon moon-icon"></i>
@@ -57,6 +58,7 @@
                 <form id="ticketForm" class="ticket-form">
                     <!-- Asunto -->
                     <div class="input-group">
+                        <label class="sr-only" for="asunto">Asunto del ticket</label>
                         <i class="fas fa-heading input-icon"></i>
                         <input 
                             type="text" 
@@ -70,6 +72,7 @@
 
                     <!-- Descripción -->
                     <div class="input-group textarea-group">
+                        <label class="sr-only" for="descripcion">Descripción del problema o solicitud</label>
                         <i class="fas fa-align-left input-icon"></i>
                         <textarea 
                             id="descripcion" 
@@ -82,6 +85,7 @@
 
                     <!-- Categoría -->
                     <div class="input-group">
+                        <label class="sr-only" for="categoria">Categoría del ticket</label>
                         <i class="fas fa-folder input-icon"></i>
                         <select id="categoria" name="categoria" required>
                             <option value="">Selecciona una categoría...</option>
@@ -95,6 +99,7 @@
 
                     <!-- Prioridad -->
                     <div class="input-group">
+                        <label class="sr-only" for="prioridad">Prioridad del ticket</label>
                         <i class="fas fa-exclamation-triangle input-icon"></i>
                         <select id="prioridad" name="prioridad" required>
                             <option value="">Selecciona prioridad...</option>
@@ -142,23 +147,23 @@
                     </button>
 
                     <!-- Indicador de procesamiento con IA (nuevo) -->
-                    <div id="aiIndicator" class="ai-indicator" style="display: none;">
+                    <div id="aiIndicator" class="ai-indicator" role="status" style="display: none;">
                         <div class="ai-spinner"></div>
                         <span>Procesando con IA local...</span>
                     </div>
 
                     <!-- Mensajes de estado -->
-                    <div id="errorMessage" class="error-message" style="display: none;">
+                    <div id="errorMessage" class="error-message" role="alert" style="display: none;">
                         <i class="fas fa-exclamation-circle"></i>
                         <span id="errorText"></span>
                     </div>
 
-                    <div id="successMessage" class="success-message" style="display: none;">
+                    <div id="successMessage" class="success-message" role="status" style="display: none;">
                         <i class="fas fa-check-circle"></i>
                         <span id="successText"></span>
                     </div>
 
-                    <div id="loadingMessage" class="loading-message" style="display: none;">
+                    <div id="loadingMessage" class="loading-message" role="status" style="display: none;">
                         <span class="spinner-ring"></span> Procesando...
                     </div>
                 </form>
@@ -222,6 +227,7 @@
     <script src="js/badges.js"></script>
     <script src="js/formulario-ticket.js"></script>
     <script src="js/theme-toggle.js"></script>
+    <script src="js/sonidos.js" defer></script>
 </body>
 </html>
 

@@ -22,6 +22,7 @@ const btnRegister = document.getElementById('btnRegister');
 togglePasswordBtn.addEventListener('click', () => {
     const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
     passwordInput.setAttribute('type', type);
+    togglePasswordBtn.setAttribute('aria-pressed', type === 'text' ? 'true' : 'false');
     
     const icon = togglePasswordBtn.querySelector('i');
     icon.classList.toggle('fa-eye');
@@ -31,6 +32,7 @@ togglePasswordBtn.addEventListener('click', () => {
 togglePassword2Btn.addEventListener('click', () => {
     const type = password2Input.getAttribute('type') === 'password' ? 'text' : 'password';
     password2Input.setAttribute('type', type);
+    togglePassword2Btn.setAttribute('aria-pressed', type === 'text' ? 'true' : 'false');
     
     const icon = togglePassword2Btn.querySelector('i');
     icon.classList.toggle('fa-eye');

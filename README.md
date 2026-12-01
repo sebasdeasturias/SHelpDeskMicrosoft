@@ -20,6 +20,7 @@ El objetivo de diseño es claro: obtener las ventajas de un helpdesk asistido po
 - [Seguridad](#seguridad)
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Documentación extendida](#documentación-extendida)
+- [Créditos y agradecimientos](#créditos-y-agradecimientos)
 - [Estado del proyecto](#estado-del-proyecto)
 
 ---
@@ -57,6 +58,7 @@ Todo el sistema es **autoalojado**: frontend estático, backend, base de datos, 
 ### Administración
 - **Panel web de administración** (integrado en el frontend) y **panel de analítica** (Streamlit) con control total.
 - **Gestión de usuarios y roles** con ascensos temporales a administrador (auto-degradación al vencer), activación/desactivación, restablecimiento de contraseñas y **protección anti-encierro** (no se puede eliminar ni degradar al último administrador).
+- **Restablecimiento de contraseña con validación presencial**: el usuario solicita el cambio desde el login, el administrador valida su identidad **en persona** desde el panel y solo entonces asigna una contraseña temporal (sin correo ni SMS). El usuario debe cambiarla obligatoriamente en su siguiente inicio de sesión (máximo 3 intentos y ticket restringido).
 - **Respaldos de base de datos** (`pg_dump`/`pg_restore`) con creación, descarga, restauración y borrado desde el panel.
 - **Logs de contenedores** y **consola SQL** (con usuario de mínimo privilegio).
 - **Gestión de modelos IA**: listado, cambio de modelo activo, ajuste de parámetros de generación (temperatura, longitud, top-p) y descarga de modelos.
@@ -227,6 +229,14 @@ Garantías del diseño actual:
 >
 > [!TIP]
 > **Roles.** Solicitante, agente, coordinador y administrador. El cupo diario de asignación por agente y los parámetros de generación de IA son configurables.
+
+---
+
+## Créditos y agradecimientos
+
+- **Sonidos de pulsación de los botones** — agradecimiento a **[Josh W. Comeau](https://www.joshwcomeau.com/)**, autor del proyecto [button-sounds](https://github.com/joshwcomeau/button-sounds), del que proceden los tres archivos de audio del frontend (`asus-kbd-hard.mp3`, `guitar-toggle-on.mp3` y `hi75-knob.mp3`).
+  - **Licencia:** MIT — *Copyright (c) 2026-present Josh Comeau*. Los audios se reutilizan bajo los términos de esa licencia; el texto completo y el aviso de copyright están en [`frontend/assets/audio/LICENCIAS.md`](frontend/assets/audio/LICENCIAS.md).
+  - **Cómo se usa aquí:** no se instala el paquete ni se descarga nada de terceros en el navegador. El proyecto solo reutiliza los MP3 (alojados en `frontend/assets/audio/`) y los reproduce con Web Audio nativo desde `frontend/js/sonidos.js`, sin salir del mismo origen ni relajar la CSP.
 
 ---
 
