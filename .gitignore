@@ -46,6 +46,8 @@ thumbs.db
 *.tmp
 comando
 comando.txt
+.kiro/
+.freebuff/
 
 # ---------------------------------------------------------------------------
 # Contexto para agentes de codificación: NO se publica en GitHub.
