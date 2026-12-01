@@ -9,7 +9,7 @@
 --   2) Migraciones      : psql -U postgres -d helpdesk_db -f migraciones/00X_*.sql
 --                         (idempotentes; alinean BDs creadas con esquemas previos)
 --   3) Datos de ejemplo : psql -U postgres -d helpdesk_db -f seed_usuarios.sql
---                         psql -U postgres -d helpdesk_db -f mock_tickets_resueltos.sql
+--                         psql -U postgres -d helpdesk_db -f seed_datos_demo.sql
 --   Con Docker, Iniciar.ps1 / iniciar.sh aplican 1-3 y crean el rol helpdesk_app.
 -- ============================================================================
 

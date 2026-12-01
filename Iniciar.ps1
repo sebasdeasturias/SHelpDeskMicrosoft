@@ -4,6 +4,7 @@
 #   PostgreSQL (pgvector) + Ollama + n8n + Backend FastAPI + Streamlit
 # Además monta la base de datos completa si no existe:
 #   esquema (db_logic.sql) + rol de app (helpdesk_app) + usuarios de prueba (seed_usuarios.sql)
+#   + datos de demostración (seed_datos_demo.sql: tickets resueltos y de balanceo)
 #
 # Reset opcional de la base de datos:
 #   .\Iniciar.ps1 -ResetDb
@@ -147,6 +148,7 @@ docker compose -f $ComposeFile --env-file $EnvFile ps --format "table {{.Name}}`
 # Variables de la BD de la aplicación (leídas del .env)
 $SchemaFile = Join-Path $ProjectRoot "database\db_logic.sql"
 $SeedFile = Join-Path $ProjectRoot "database\seed_usuarios.sql"
+$DemoFile = Join-Path $ProjectRoot "database\seed_datos_demo.sql"
 $AppUser = "helpdesk_app"
 if ($envContent -match "(?m)^\s*APP_DB_USER\s*=\s*(.+?)\s*$") { $AppUser = $Matches[1] }
 $AppPass = ""
@@ -367,6 +369,24 @@ if (-not (Test-Path $SeedFile)) {
     }
     docker exec helpdesk-db rm -f /tmp/seed_usuarios.sql
     Write-Host "✅ Usuarios de prueba sincronizados (contraseña: la definida en seed_usuarios.sql)" -ForegroundColor Green
+}
+
+# ============================================
+# 2.7.1 DATOS DE DEMOSTRACIÓN (seed_datos_demo.sql)
+#       Archivo ÚNICO con los mocks realistas (180 tickets resueltos para el RAG
+#       y 20 tickets nuevos para el balanceo) + limpieza de los residuos de
+#       pruebas antiguos. Idempotente: se aplica en cada arranque.
+# ============================================
+if (-not (Test-Path $DemoFile)) {
+    Write-Host " No se encontró seed_datos_demo.sql; se omiten los datos de demostración" -ForegroundColor Yellow
+} else {
+    if ((Invoke-DockerQuiet cp $DemoFile "helpdesk-db:/tmp/seed_datos_demo.sql") -ne 0) { Write-Host " No se pudo copiar seed_datos_demo.sql al contenedor" -ForegroundColor Red; exit 1 }
+    if ((Invoke-DockerQuiet exec helpdesk-db psql -v ON_ERROR_STOP=1 -U $PgUser -d $PgDb -f /tmp/seed_datos_demo.sql) -ne 0) {
+        Write-Host " Error aplicando seed_datos_demo.sql" -ForegroundColor Red
+        exit 1
+    }
+    docker exec helpdesk-db rm -f /tmp/seed_datos_demo.sql
+    Write-Host "✅ Datos de demostración cargados (tickets resueltos + tickets de balanceo)" -ForegroundColor Green
 }
 
 # ============================================

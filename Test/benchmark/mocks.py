@@ -131,8 +131,8 @@ def seed_mock_users() -> dict:
 
 
 def seed_corpus_tickets() -> int:
-    """Aplica database/mock_tickets_resueltos.sql (60 tickets RAG) si falta."""
-    archivo = ROOT / "database" / "mock_tickets_resueltos.sql"
+    """Aplica database/seed_datos_demo.sql (corpus demo: resueltos + balanceo)."""
+    archivo = ROOT / "database" / "seed_datos_demo.sql"
     if not archivo.exists():
         return 0
     n_antes = _psql("SELECT count(*) FROM solicitud;").strip()

@@ -5,6 +5,7 @@
 #   PostgreSQL (pgvector) + Ollama + n8n + Backend FastAPI + Streamlit
 # Además monta la base de datos completa si no existe:
 #   esquema (db_logic.sql) + rol de app (helpdesk_app) + usuarios de prueba (seed_usuarios.sql)
+#   + datos de demostración (seed_datos_demo.sql: tickets resueltos y de balanceo)
 # Uso:
 #   chmod +x iniciar.sh
 #   ./iniciar.sh            # arranca sin borrar datos
@@ -153,6 +154,7 @@ ok "✅ PostgreSQL está listo y aceptando conexiones"
 # Variables de la BD de la aplicación (leídas del .env)
 SCHEMA_FILE="$PROJECT_ROOT/database/db_logic.sql"
 SEED_FILE="$PROJECT_ROOT/database/seed_usuarios.sql"
+DEMO_FILE="$PROJECT_ROOT/database/seed_datos_demo.sql"
 APP_USER="$(grep -E '^APP_DB_USER=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d ' \t\r\"')"
 APP_USER="${APP_USER:-helpdesk_app}"
 APP_PASS="$(grep -E '^APP_DB_PASSWORD=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d ' \t\r\"')"
@@ -344,6 +346,23 @@ else
         exit 1
     fi
     ok "✅ Usuarios de prueba sincronizados (contraseña: la definida en seed_usuarios.sql)"
+fi
+
+# ============================================
+# 2.7.1 DATOS DE DEMOSTRACIÓN (seed_datos_demo.sql)
+#       Archivo ÚNICO con los mocks realistas (180 tickets resueltos para el RAG
+#       y 20 tickets nuevos para el balanceo) + limpieza de los residuos de
+#       pruebas antiguos. Idempotente: se aplica en cada arranque.
+# ============================================
+if [ ! -f "$DEMO_FILE" ]; then
+    warn " No se encontró seed_datos_demo.sql; se omiten los datos de demostración"
+else
+    cat "$DEMO_FILE" | docker exec -i helpdesk-db psql -v ON_ERROR_STOP=1 -U "$PG_USER" -d "$PG_DB" >/dev/null
+    if [ $? -ne 0 ]; then
+        err " Error aplicando seed_datos_demo.sql"
+        exit 1
+    fi
+    ok "✅ Datos de demostración cargados (tickets resueltos + tickets de balanceo)"
 fi
 
 # ============================================

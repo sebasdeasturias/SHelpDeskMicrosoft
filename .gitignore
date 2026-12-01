@@ -18,8 +18,6 @@ db_logic.sql
 # en otro equipo y controlar los cambios de esquema (migraciones idempotentes).
 database/*
 !database/db_logic.sql
-# El seed de usuarios NO se versiona: puede contener hashes de contraseñas.
-!database/mock_tickets_resueltos.sql
 !database/migraciones/
 !database/migraciones/*.sql
 
@@ -85,4 +83,3 @@ marketing/
 # ░░░░ ░░░░░░ ░░░░ ░░░  ░░░░░░ ░░░  ░░░░░░ ░  ░░  ░░  ░ ░░░░░ ░░  ░░ 
 #  ░░░░  ░░░░░ ░░░░  ░   ░ ░░░░  ░   ░ ░░░░    ░   ░   ░ ░░░░░ ░   ░ 
 .playtest/proxy.py
-database/mock_tickets_resueltos.sql

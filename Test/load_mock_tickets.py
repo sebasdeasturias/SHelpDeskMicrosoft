@@ -2,8 +2,8 @@
 """Carga masiva de tickets [CARGA] contra el webhook de clasificación de n8n.
 
 Pensado para ejecutarse DENTRO del contenedor helpdesk-backend (tiene asyncpg,
-httpx y acceso a la red interna). No crea tickets: usa los que ya insertó
-database/mock_tickets_por_hacer.sql y simula la ráfaga de notificaciones que
+httpx y acceso a la red interna). No crea tickets: usa los que inserta el
+fixture test/load_mock_tickets.sql y simula la ráfaga de notificaciones que
 haría el backend cuando miles de usuarios envían el formulario.
 
 Uso:
@@ -89,7 +89,7 @@ async def main():
             args.limit if args.limit > 0 else 2147483647,
         )
         if not rows:
-            print("No hay tickets [CARGA] pendientes. Ejecuta mock_tickets_por_hacer.sql.")
+            print("No hay tickets [CARGA] pendientes. Ejecuta test/load_mock_tickets.sql.")
             return
 
         ids = [r["id_solicitud"] for r in rows]
