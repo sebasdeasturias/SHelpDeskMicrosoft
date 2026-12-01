@@ -23,6 +23,9 @@ database/*
 !database/migraciones/
 !database/migraciones/*.sql
 
+# --- Scripts temporales locales (no versionar) ---
+*.local.py
+
 # --- Python / Bytecode ---
 __pycache__/
 *.py[cod]
