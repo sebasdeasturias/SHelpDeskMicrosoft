@@ -1,7 +1,7 @@
 """Población de la BD con usuarios MOCK para el benchmark ISO/IEC 25000.
 
 - 23 usuarios simulados repartidos en los 4 roles del sistema.
-- Contraseña compartida SOLO para los mocks: 'CLAVE_REDACTADA_PURGA' (independiente del seed real).
+- Contraseña compartida SOLO para los mocks (independiente del seed real).
 - Idempotente: ON CONFLICT (email) DO NOTHING + UPDATE de estado/rol.
 - Desbloqueo de cuentas y reset de contadores entre ejecuciones del benchmark.
 """
@@ -13,10 +13,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Hash bcrypt de 'CLAVE_REDACTADA_PURGA' para los usuarios mock del benchmark
-BCRYPT_PASSWORD123 = "HASH_BCRYPT_REDACTADO"
+# Hash bcrypt de la contraseña mock del benchmark (no es una credencial real)
+BCRYPT_MOCK_PASSWORD = "$2b$12$jUZvPliSFGplseqDevnHEOMH.s9L.nL2QIlZ8pVoTYkWu6h2Dop4y"
 
-PASSWORD = "CLAVE_REDACTADA_PURGA"
+PASSWORD = "MockBench-UDgSJgq4gois"
 DOMINIO = "bench.helpdesk.example.com"
 
 # (rol, cantidad, área, especialidad, extras)
@@ -69,7 +69,7 @@ def _sql_usuarios() -> str:
             acceso = extras.get("nivel_acceso")
             especiales = extras.get("permisos_especiales", False)
             filas.append(
-                f"('{nombre}', '{email}', '{BCRYPT_PASSWORD123}', '{rol}', '{area}', "
+                f"('{nombre}', '{email}', '{BCRYPT_MOCK_PASSWORD}', '{rol}', '{area}', "
                 f"'activo', {esp}, {carga}, "
                 f"{'NULL' if jerarquia is None else jerarquia}, "
                 f"{'TRUE' if supervision else 'FALSE'}, "

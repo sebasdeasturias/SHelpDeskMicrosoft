@@ -224,7 +224,8 @@ def auth_metrics() -> dict:
         "docker_sock": "/var/run/docker.sock" in yml,
         "cors_default_star": 'CORS_ORIGINS", "*"' in py or "CORS_ORIGINS:-*" in yml,
         "jwt_24h": "60 * 24" in py,
-        "hardcoded_password": "CLAVE_REDACTADA_PURGA" in py,
+        "hardcoded_password": bool(re.search(
+            r"(?i)(password|contraseña|passwd)\s*=\s*[\"'][^\"']{8,}[\"']", py)),
         "no_password_in_ticket": "NUNCA la contraseña" in py,
         "gitignore_env": (ROOT / ".gitignore").exists() and ".env" in read_text(ROOT / ".gitignore"),
         "bind_params": py.count("text(") > 0,
