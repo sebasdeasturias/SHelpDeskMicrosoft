@@ -191,7 +191,9 @@ function initTheme() {
         localStorage.setItem('theme', toggle.checked ? 'night' : 'day');
     });
 
-    document.getElementById('logoutBtn').addEventListener('click', () => {
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        const t = localStorage.getItem('token') || sessionStorage.getItem('token');
+        try { if (t) await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${t}` } }); } catch (_) {}
         localStorage.removeItem('token');
         sessionStorage.removeItem('token');
         window.location.href = 'login.html';

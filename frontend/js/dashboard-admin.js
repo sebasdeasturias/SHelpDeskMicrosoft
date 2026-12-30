@@ -87,7 +87,11 @@ function initTheme() {
         document.body.classList.toggle('night-mode', toggle.checked);
         localStorage.setItem('theme', toggle.checked ? 'night' : 'day');
     });
-    document.getElementById('logoutBtn').addEventListener('click', () => {
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        // Revocar el JWT en el servidor (sube token_version) antes de limpiar.
+        try {
+            if (state.authToken) await apiFetch('/auth/logout', { method: 'POST' });
+        } catch (_) {}
         localStorage.removeItem('token');
         sessionStorage.removeItem('token');
         window.location.href = 'login.html';

@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, Query, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Query, Header, HTTPException, Request, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from auth import oauth2_scheme, SECRET_KEY, ALGORITHM, usuario_actual
-from ratelimit import ticket_limiter
+from ratelimit import ticket_limiter, ai_callback_limiter
 from embeddings import indexar_ticket
 from guardrails import evaluar_prompt
 from audit import registrar_log
@@ -177,7 +177,8 @@ async def update_ticket(ticket_id: int, data: dict, db: AsyncSession = Depends(g
     # Estado anterior: se captura ANTES del UPDATE para registrar el historial
     # con datos correctos (estado_anterior → estado_nuevo).
     anterior_row = await db.execute(
-        text("SELECT estado FROM solicitud WHERE id_solicitud = :id"), {"id": ticket_id})
+        text("SELECT estado FROM solicitud WHERE id_solicitud = :id FOR UPDATE"),
+        {"id": ticket_id})
     estado_anterior = anterior_row.scalar()
     if estado_anterior is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket no encontrado")
@@ -209,12 +210,14 @@ async def update_ticket(ticket_id: int, data: dict, db: AsyncSession = Depends(g
             SET estado = :estado,
                 solucion = COALESCE(:solucion, solucion),
                 fecha_actualizacion = NOW()
-            WHERE id_solicitud = :id AND id_agente_asignado = :user_id RETURNING id_solicitud
-        """), {"estado": nuevo_estado, "solucion": solucion, "id": ticket_id, "user_id": user_id})
+            WHERE id_solicitud = :id AND id_agente_asignado = :user_id
+              AND estado = :anterior RETURNING id_solicitud
+        """), {"estado": nuevo_estado, "solucion": solucion, "id": ticket_id,
+               "user_id": user_id, "anterior": estado_anterior})
         if not result.scalar():
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Solo puedes mover tickets que el coordinador te asignó"
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Solo puedes mover tickets que el coordinador te asignó o el ticket cambió mientras lo editabas. Recarga e inténtalo de nuevo."
             )
     else:
         # Coordinador / administrador: potestad sobre cualquier ticket
@@ -223,10 +226,14 @@ async def update_ticket(ticket_id: int, data: dict, db: AsyncSession = Depends(g
             SET estado = :estado,
                 solucion = COALESCE(:solucion, solucion),
                 fecha_actualizacion = NOW()
-            WHERE id_solicitud = :id RETURNING id_solicitud
-        """), {"estado": nuevo_estado, "solucion": solucion, "id": ticket_id})
+            WHERE id_solicitud = :id AND estado = :anterior RETURNING id_solicitud
+        """), {"estado": nuevo_estado, "solucion": solucion, "id": ticket_id,
+               "anterior": estado_anterior})
         if not result.scalar():
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket no encontrado")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="El ticket cambió mientras lo editabas. Recarga e inténtalo de nuevo."
+            )
 
     # El registro en historial lo hace SOLO la aplicación (con usuario y
     # estados correctos). El trigger automático de la BD que duplicaba estas
@@ -262,7 +269,14 @@ async def _indexar_para_rag(db: AsyncSession, ticket_id: int):
         """), {"id": ticket_id})
         t = row.fetchone()
         if t:
-            await indexar_ticket(db, ticket_id, t[0], t[1])
+            # Defensa contra envenenamiento del RAG: un ticket con intentos de
+            # inyección no se indexa como conocimiento del histórico.
+            if evaluar_prompt(f"{t[0] or ''}\n{t[1] or ''}")[0]:
+                await registrar_log("ticket_guardrail",
+                                    f"ticket_id={ticket_id} indexacion_rag_omitida",
+                                    id_solicitud=ticket_id)
+                return
+            await indexar_ticket(db, ticket_id, t[0] or "", t[1] or "")
     except Exception as e:
         print(f"[RAG] No se pudo indexar el ticket {ticket_id}: {e}")
 
@@ -412,10 +426,15 @@ async def get_ticket_detail(ticket_id: int, db: AsyncSession = Depends(get_db), 
 async def receive_ai_analysis(
     ticket_id: int,
     data: dict,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     x_api_key: str = Header(None),
 ):
     """Callback exclusivo de n8n (análisis IA). Protegido con API key compartida."""
+    ip = request.client.host if request.client else "desconocido"
+    if not await ai_callback_limiter.allow(f"ai-callback:ip:{ip}", 120, 60):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Demasiadas peticiones al callback")
     # Comparación en tiempo constante (evita filtrado por timing).
     if not AI_CALLBACK_KEY or not secrets.compare_digest(x_api_key or "", AI_CALLBACK_KEY):
         raise HTTPException(

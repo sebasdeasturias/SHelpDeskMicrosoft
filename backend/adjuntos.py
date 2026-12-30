@@ -116,8 +116,11 @@ async def subir_adjuntos(
     if not files:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No se recibieron archivos")
 
+    # Bloquea la fila del ticket durante la transacción: serializa subidas
+    # concurrentes y hace atómica la comprobación del límite de adjuntos.
     fila = await db.execute(
-        text("SELECT id_solicitante, id_agente_asignado FROM solicitud WHERE id_solicitud = :id"), {"id": ticket_id})
+        text("SELECT id_solicitante, id_agente_asignado FROM solicitud WHERE id_solicitud = :id FOR UPDATE"),
+        {"id": ticket_id})
     ticket = fila.fetchone()
     if not ticket:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket no encontrado")
@@ -231,6 +234,11 @@ async def descargar_archivo(
     if nombre != archivo or not _NOMBRE_ARCHIVO_RE.fullmatch(nombre):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No encontrado")
 
+    # Autenticación ANTES de consultar la existencia del adjunto: evita el
+    # oráculo 404 vs 401 para usuarios anónimos.
+    payload = await _usuario_actual(db, token)
+    role = payload.get("role")
+
     fila = await db.execute(text("""
         SELECT s.id_solicitante, s.id_agente_asignado
         FROM adjunto a JOIN solicitud s ON s.id_solicitud = a.id_solicitud
@@ -239,9 +247,6 @@ async def descargar_archivo(
     row = fila.fetchone()
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No encontrado")
-
-    payload = await _usuario_actual(db, token)
-    role = payload.get("role")
     uid = payload.get("user_id")
     if role == "solicitante" and row[0] != uid:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sin acceso a este adjunto")

@@ -216,6 +216,10 @@ services:
   cloudflared-panel:
     image: cloudflare/cloudflared:2026.9.0
     container_name: helpdesk-cloudflared-panel
+    # Exposición pública por túnel rápido SOLO bajo demanda:
+    #   docker compose -f docker-compose.cloudflared.yml --profile panel-publico up -
+    # Sin el perfil no se inicia (por defecto el panel solo escucha en localhost).
+    profiles: ["panel-publico"]
     restart: unless-stopped
     command: tunnel --no-autoupdate --url http://streamlit:8501
     networks:

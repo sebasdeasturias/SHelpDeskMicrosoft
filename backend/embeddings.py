@@ -3,6 +3,7 @@
 import os
 import httpx
 from sqlalchemy import text
+from guardrails import evaluar_prompt
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "bge-m3")
@@ -34,7 +35,11 @@ async def indexar_ticket(db, id_solicitud: int, asunto: str, descripcion: str = 
     texto = f"{asunto}. {descripcion or ''}".strip()
     if not texto:
         return False
-    vec = await generar_embedding(texto)
+    # No indexar contenido con intentos de inyección de prompt (envenenamiento
+    # del RAG) y acotar el tamaño enviado al modelo de embeddings.
+    if evaluar_prompt(texto)[0]:
+        return False
+    vec = await generar_embedding(texto[:4000])
     qvec = a_vector_sql(vec)
     await db.execute(text("""
         DELETE FROM embedding_vector

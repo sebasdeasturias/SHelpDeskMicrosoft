@@ -55,10 +55,12 @@ ROLES_CANONICOS = ("solicitante", "agente", "coordinador", "administrador")
 
 
 def _degradar_admins_vencidos():
-    """Restaura el rol de los admins temporales cuya vigencia ya expiró."""
+    """Restaura el rol de los admins temporales cuya vigencia ya expiró y
+    revoca sus sesiones (token_version). Se ejecuta en cada carga del panel."""
     db.execute("""
         UPDATE usuarios
-        SET rol = rol_anterior, rol_anterior = NULL, admin_temporal_hasta = NULL
+        SET rol = rol_anterior, rol_anterior = NULL, admin_temporal_hasta = NULL,
+            token_version = token_version + 1
         WHERE rol = 'administrador' AND rol_anterior IS NOT NULL
           AND admin_temporal_hasta IS NOT NULL AND admin_temporal_hasta < NOW()
     """)
@@ -81,7 +83,7 @@ def _usuarios():
     """)
     st.dataframe(df, use_container_width=True, hide_index=True)
     admins_activos = _admins_activos()
-    st.caption(f"Administradores activos: {admins_activos} · Los admins temporales vuelven a su rol anterior al vencer (se degradan en el próximo login).")
+    st.caption(f"Administradores activos: {admins_activos} · Los admins temporales vuelven a su rol anterior automáticamente al vencer y su sesión se cierra.")
 
     yo = st.session_state.usuario["id_usuario"]
 
@@ -148,14 +150,16 @@ def _usuarios():
                     if nuevo_rol == "administrador" and temporal:
                         db.execute(
                             """UPDATE usuarios SET rol='administrador', rol_anterior=%s,
-                               admin_temporal_hasta = NOW() + (%s * interval '1 hour') WHERE id_usuario=%s""",
+                               admin_temporal_hasta = NOW() + (%s * interval '1 hour'),
+                               token_version = token_version + 1 WHERE id_usuario=%s""",
                             (fila["rol"], int(horas), uid),
                         )
                         st.success(f"{fila['nombre']} es administrador por {int(horas)} h y volverá a '{fila['rol']}'.")
                     else:
                         db.execute(
                             """UPDATE usuarios SET rol=%s, rol_anterior=NULL,
-                               admin_temporal_hasta=NULL WHERE id_usuario=%s""",
+                               admin_temporal_hasta=NULL,
+                               token_version = token_version + 1 WHERE id_usuario=%s""",
                             (nuevo_rol, uid),
                         )
                         st.success(f"Rol de {fila['nombre']} cambiado a {nuevo_rol}.")
@@ -168,7 +172,8 @@ def _usuarios():
                 if fila["estado"] == "activo" and fila["rol"] == "administrador" and _admins_activos() <= 1:
                     st.error("Es el último administrador activo: no puede desactivarse.")
                 else:
-                    db.execute("UPDATE usuarios SET estado=%s WHERE id_usuario=%s", (nuevo_estado, uid))
+                    db.execute("UPDATE usuarios SET estado=%s, token_version=token_version+1 WHERE id_usuario=%s",
+                               (nuevo_estado, uid))
                     st.success(f"{fila['nombre']} ahora está {nuevo_estado}.")
                     time.sleep(0.4)
                     st.rerun()

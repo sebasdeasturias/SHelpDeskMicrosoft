@@ -8,6 +8,8 @@ from database import get_db
 from auth import oauth2_scheme, SECRET_KEY, ALGORITHM, usuario_actual
 from audit import registrar_log
 from embeddings import generar_embedding, a_vector_sql, indexar_ticket, EMBEDDING_MODEL
+from guardrails import evaluar_prompt, mensaje_rechazo
+from chat_ai import MODELOS_BLOQUEADOS, DEFAULT_MODEL
 from jose import jwt, JWTError
 from datetime import datetime, timedelta, date
 from typing import List, Optional
@@ -422,15 +424,15 @@ async def asignar_ticket(ticket_id: int, data: dict, db: AsyncSession = Depends(
 
     # El ticket debe existir y no estar cerrado
     ticket_row = await db.execute(text("""
-        SELECT estado, id_agente_asignado FROM solicitud WHERE id_solicitud = :id
+        SELECT estado, id_agente_asignado FROM solicitud WHERE id_solicitud = :id FOR UPDATE
     """), {"id": ticket_id})
     ticket = ticket_row.fetchone()
     if not ticket:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket no encontrado")
-    if ticket[0] == "cerrado":
+    if ticket[0] in ("cerrado", "archivado"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se puede asignar un ticket cerrado"
+            detail="No se puede asignar un ticket cerrado o archivado"
         )
     if ticket[1] == agente_id:
         return {"status": "ok", "ticket_id": ticket_id, "agente_id": agente_id,
@@ -456,7 +458,8 @@ async def asignar_ticket(ticket_id: int, data: dict, db: AsyncSession = Depends(
 
     result = await db.execute(text("""
         UPDATE solicitud SET id_agente_asignado = :agente, estado = 'asignado'
-        WHERE id_solicitud = :id RETURNING id_solicitud
+        WHERE id_solicitud = :id AND estado NOT IN ('archivado', 'cerrado')
+        RETURNING id_solicitud
     """), {"agente": agente_id, "id": ticket_id})
     if not result.scalar():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket no encontrado")
@@ -569,7 +572,8 @@ async def search_rag(query: str = Query(..., min_length=1), db: AsyncSession = D
         FROM solicitud s
         LEFT JOIN categoria c ON s.id_categoria = c.id_categoria
         LEFT JOIN usuarios ag ON s.id_agente_asignado = ag.id_usuario
-        WHERE """ + " OR ".join(conds) + """
+        WHERE (""" + " OR ".join(conds) + """)
+          AND s.estado IN ('resuelto', 'cerrado', 'archivado')
         ORDER BY s.fecha_creacion DESC
         LIMIT 5
     """
@@ -760,6 +764,14 @@ async def rag_analizar(data: dict, db: AsyncSession = Depends(get_db), token: st
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"La pregunta no puede superar {RAG_ANALISIS_MAX_PREGUNTA} caracteres"
         )
+    # Guardrail de prompt injection: misma política que el chat IA. La pregunta
+    # del usuario no se reenvía a n8n/Ollama si intenta alterar las instrucciones.
+    bloqueado, categoria = evaluar_prompt(pregunta)
+    if bloqueado:
+        await registrar_log("rag_analisis_guardrail",
+                            f"categoria={categoria}", id_usuario=user_id)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=mensaje_rechazo())
 
     # Cada análisis es una generación completa del modelo local: límite por usuario.
     if not await chat_limiter.allow(f"rag-analisis:user:{user_id}", 6, 60):
@@ -782,12 +794,20 @@ async def rag_analizar(data: dict, db: AsyncSession = Depends(get_db), token: st
                         "resueltos/cerrados."),
         }
 
+    def _texto_seguro(valor, limite=RAG_ANALISIS_MAX_TEXTO):
+        """Sanitiza y, si el guardrail marca inyección, sustituye por un aviso
+        en lugar de meter el texto en el prompt."""
+        original = valor or ""
+        if evaluar_prompt(original)[0]:
+            return "[contenido omitido por guardrail de seguridad]"
+        return _sanitizar_texto(original, limite)
+
     contexto = [
         {
             "ticket": f"#{r['id_solicitud']}",
-            "asunto": _sanitizar_texto(r.get("asunto")),
-            "descripcion": _sanitizar_texto(r.get("descripcion")),
-            "solucion": _sanitizar_texto(r.get("solucion") or "sin solución registrada"),
+            "asunto": _texto_seguro(r.get("asunto")),
+            "descripcion": _texto_seguro(r.get("descripcion")),
+            "solucion": _texto_seguro(r.get("solucion") or "sin solución registrada"),
             "categoria": r.get("categoria"),
             "estado": r.get("estado"),
             "similitud": r.get("similitud"),
@@ -810,6 +830,9 @@ async def rag_analizar(data: dict, db: AsyncSession = Depends(get_db), token: st
         text("SELECT valor FROM configuracion_ia WHERE clave = 'modelo_chat'"))
     fila_modelo = r_modelo.first()
     modelo = (fila_modelo[0] if fila_modelo and fila_modelo[0] else RAG_ANALISIS_MODELO_DEFECTO)
+    if any(p in str(modelo).lower() for p in MODELOS_BLOQUEADOS):
+        await registrar_log("rag_modelo_bloqueado", f"modelo={modelo}", id_usuario=user_id)
+        modelo = DEFAULT_MODEL
 
     chat_url = os.getenv("N8N_CHAT_URL")
     if not chat_url:

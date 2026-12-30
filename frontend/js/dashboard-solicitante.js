@@ -151,7 +151,9 @@ async function loadTickets() {
     }
 }
 
-function logout() {
+async function logout() {
+    const t = localStorage.getItem('token') || sessionStorage.getItem('token');
+    try { if (t) await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${t}` } }); } catch (_) {}
     localStorage.removeItem('token');
     sessionStorage.removeItem('token');
     window.location.href = 'login.html';

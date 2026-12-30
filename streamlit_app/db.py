@@ -59,9 +59,21 @@ def execute(sql: str, params=None) -> tuple[int, str]:
 # ============================================================
 SQL_USUARIO_POR_EMAIL = """
     SELECT id_usuario, nombre, email, contraseña, rol, estado, especialidad,
-           nivel_jerarquia, nivel_acceso
+           nivel_jerarquia, nivel_acceso, area,
+           mfa_enabled, mfa_secret, debe_cambiar_password, intentos_cambio_password,
+           intentos_fallidos, bloqueado_hasta, token_version,
+           admin_temporal_hasta, rol_anterior
     FROM usuarios
-    WHERE email = %s
+    WHERE lower(email) = lower(%s)
+"""
+
+SQL_USUARIO_POR_ID = """
+    SELECT id_usuario, nombre, email, rol, estado, especialidad,
+           nivel_jerarquia, nivel_acceso, area,
+           mfa_enabled, debe_cambiar_password,
+           token_version, admin_temporal_hasta, rol_anterior
+    FROM usuarios
+    WHERE id_usuario = %s
 """
 
 # ============================================================

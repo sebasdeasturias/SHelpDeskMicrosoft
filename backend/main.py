@@ -20,10 +20,17 @@ from adjuntos import router as adjuntos_router, router_archivos, UPLOAD_DIR
 # sin enviar cabeceras de autenticación.
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+# Documentación interactiva (/docs, /redoc, /openapi.json): deshabilitada por
+# defecto para no exponer el inventario de endpoints; se puede activar con
+# API_DOCS_ENABLED=true en desarrollo.
+_DOCS_ENABLED = os.getenv("API_DOCS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
 app = FastAPI(
     title="HelpDesk API",
     description="API para el Sistema HelpDesk con IA y RAG",
-    version="1.0.0"
+    version="1.0.0",
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
 
 # CORS: orígenes permitidos desde el .env (separados por coma).
@@ -48,6 +55,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    return response
+
 
 app.include_router(auth_router, prefix="/api")
 app.include_router(tickets_router, prefix="/api")

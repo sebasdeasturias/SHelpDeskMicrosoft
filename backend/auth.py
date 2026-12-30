@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Depends, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel, EmailStr, Field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -28,7 +28,7 @@ SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 if not SECRET_KEY:
     raise ValueError("Error crítico: No se encontró JWT_SECRET_KEY. Revisa tu archivo .env")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480"))
 # MFA (TOTP): nombre del emisor que verá el usuario en su app autenticadora y
 # vida del token intermedio (entre usuario+contraseña y el código 2FA).
 MFA_ISSUER = os.getenv("MFA_ISSUER", "SHelpDesk")
@@ -61,6 +61,9 @@ MFA_MAX_INTENTOS = int(os.getenv("MFA_MAX_INTENTOS", "5"))
 MFA_VENTANA_SEG = int(os.getenv("MFA_VENTANA_SEG", "300"))
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Hash señuelo: se verifica cuando el correo no existe para que el tiempo de
+# respuesta no revele qué cuentas están registradas (enumeración por timing).
+_DUMMY_HASH = pwd_context.hash("shelpdesk-dummy-password-not-valid")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 # Modelos Pydantic
@@ -210,7 +213,7 @@ async def usuario_actual(db: AsyncSession, token: str) -> dict:
         )
     row = await db.execute(text("""
         SELECT id_usuario, nombre, email, rol, area, estado, mfa_enabled, token_version,
-               debe_cambiar_password
+               debe_cambiar_password, admin_temporal_hasta, rol_anterior
         FROM usuarios WHERE id_usuario = :id
     """), {"id": user_id})
     u = row.fetchone()
@@ -236,12 +239,27 @@ async def usuario_actual(db: AsyncSession, token: str) -> dict:
             detail="Debes cambiar la contraseña temporal antes de continuar",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # Promoción temporal de administrador: si venció, se degrada de inmediato
+    # aunque el usuario no vuelva a iniciar sesión (no depender solo del login).
+    rol_efectivo = u[3]
+    if (u[3] == "administrador" and u[9] is not None
+            and u[9] <= datetime.now(timezone.utc)):
+        rol_efectivo = u[10] or u[3]
+        await db.execute(text("""
+            UPDATE usuarios
+            SET rol = COALESCE(rol_anterior, rol),
+                rol_anterior = NULL,
+                admin_temporal_hasta = NULL,
+                token_version = token_version + 1
+            WHERE id_usuario = :id AND rol = 'administrador'
+        """), {"id": user_id})
+        await db.commit()
     return {
         "user_id": u[0],
         "nombre": u[1],
         "email": u[2],
         "sub": u[2],
-        "role": u[3],
+        "role": rol_efectivo,
         "area": u[4],
         "estado": u[5],
         "mfa_enabled": bool(u[6]),
@@ -309,7 +327,8 @@ async def login(credentials: UserLogin, request: Request, db: AsyncSession = Dep
     fila_user = await db.execute(text("""
         SELECT id_usuario, nombre, email, contraseña, rol, estado,
                (bloqueado_hasta IS NOT NULL AND bloqueado_hasta > NOW()) AS bloqueado,
-               token_version, debe_cambiar_password, intentos_cambio_password
+               token_version, debe_cambiar_password, intentos_cambio_password,
+               intentos_fallidos, bloqueado_hasta
         FROM usuarios WHERE email = :email
     """), {"email": credentials.email})
     u = fila_user.fetchone()
@@ -320,9 +339,12 @@ async def login(credentials: UserLogin, request: Request, db: AsyncSession = Dep
         headers={"WWW-Authenticate": "Bearer"},
     )
     if not u:
-        await registrar_log("login_fallido", f"email={credentials.email} (no existe)",
+        # Mismo coste de bcrypt que una cuenta real (anti-enumeración por timing).
+        verify_password(credentials.password, _DUMMY_HASH)
+        await registrar_log("login_fallido", "email inexistente",
                             ip=ip, navegador=ua)
         raise credenciales_invalidas
+
     if u[6]:
         await registrar_log("login_bloqueado", f"email={credentials.email}",
                             id_usuario=u[0], ip=ip, navegador=ua)
@@ -330,7 +352,19 @@ async def login(credentials: UserLogin, request: Request, db: AsyncSession = Dep
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Cuenta bloqueada temporalmente por intentos fallidos. Intenta de nuevo más tarde.",
         )
+
+    # Si el bloqueo anterior ya venció, se reinicia el contador de intentos:
+    # un fallo posterior no debe rearmar el bloqueo de inmediato (evita DoS
+    # permanente sobre la cuenta).
+    if u[11] is not None and u[12] is not None and not u[6]:
+        await db.execute(text("""
+            UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL
+            WHERE id_usuario = :id
+        """), {"id": u[0]})
+        await db.commit()
+
     if u[5] != "activo":
+        verify_password(credentials.password, u[3])
         await registrar_log("login_fallido", f"email={credentials.email} (inactivo)",
                             id_usuario=u[0], ip=ip, navegador=ua)
         raise credenciales_invalidas
@@ -672,8 +706,13 @@ async def mfa_verify(data: MfaVerify, request: Request, db: AsyncSession = Depen
 
     # Rate limit del segundo factor (fuerza bruta del TOTP de 6 dígitos).
     user_id = payload.get("user_id")
+    # Límite por usuario y por IP. No se registra en auditoría cada petición
+    # rechazada por el limitador: evita que el propio limitador genere una
+    # tormenta de INSERT en la tabla log.
     if not await login_limiter.allow(f"mfa:verify:{user_id}", MFA_MAX_INTENTOS, MFA_VENTANA_SEG):
-        await registrar_log("mfa_fallido", "rate limit del 2FA", id_usuario=user_id, ip=ip, navegador=ua)
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Demasiados intentos de 2FA. Espera unos minutos.")
+    if not await login_limiter.allow(f"mfa:iv:{ip}", 20, MFA_VENTANA_SEG):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                             detail="Demasiados intentos de 2FA. Espera unos minutos.")
 
